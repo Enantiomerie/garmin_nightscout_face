@@ -4,9 +4,13 @@ import Toybox.System;
 import Toybox.WatchUi;
 
 class NightscoutWatchFaceView extends WatchUi.WatchFace {
+    var _watchData as WatchData;
+    var _renderer as MainRenderer;
 
     function initialize() {
         WatchFace.initialize();
+        _watchData = new WatchData();
+        _renderer = new MainRenderer(_watchData.display);
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -23,15 +27,6 @@ class NightscoutWatchFaceView extends WatchUi.WatchFace {
         }
 
         var timeText = hour.format("%02d") + ":" + clockTime.min.format("%02d");
-
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-        dc.clear();
-        dc.drawText(
-            dc.getWidth() / 2,
-            dc.getHeight() / 2,
-            Graphics.FONT_LARGE,
-            timeText,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
-        );
+        _renderer.draw(dc, timeText);
     }
 }
