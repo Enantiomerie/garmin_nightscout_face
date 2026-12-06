@@ -1,10 +1,11 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.WatchUi;
 
 class MainRenderer {
     var _state as DisplayState;
     var _width as Number = 0;
-    var _height as Number = 0;
+    var _centerX as Number = 0;
 
     function initialize(state as DisplayState) {
         _state = state;
@@ -12,28 +13,28 @@ class MainRenderer {
 
     function draw(dc as Dc, timeText as String) as Void {
         _width = dc.getWidth();
-        _height = dc.getHeight();
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        _centerX = _width / 2;
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
 
-        if (_state.pumpDataState == 3) {
-            drawCriticalPumpView(dc);
+        if (_state.pumpCriticalReason > 0) {
+            drawCriticalPumpView(dc, timeText);
         } else {
-            drawTime(dc, timeText);
             drawCgm(dc);
             drawHistory(dc);
             drawTherapyValues(dc);
             drawReservoir(dc);
             drawBatteries(dc);
             drawComponentAges(dc);
-            drawDiagnosticChain(dc);
-            drawOverlays(dc);
+            drawDiagnosticChain(dc, 315);
+            drawSourceStates(dc, 350);
         }
+        drawTime(dc, timeText);
     }
 
     function drawTime(dc as Dc, timeText as String) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-        dc.drawText(_width / 2, 32, Graphics.FONT_SMALL, timeText,
+        dc.drawText(_centerX, 30, Graphics.FONT_XTINY, timeText,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
@@ -48,249 +49,276 @@ class MainRenderer {
         }
 
         dc.setColor(cgmColor, Graphics.COLOR_BLACK);
-        dc.drawText(_width / 2 - 24, 104, Graphics.FONT_NUMBER_THAI_HOT, _state.cgmText,
+        dc.drawText(_centerX - 24, 91, Graphics.FONT_NUMBER_THAI_HOT, _state.cgmText,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-        dc.drawText(_width / 2 + 82, 92, Graphics.FONT_XTINY, _state.cgmUnit,
-            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-        drawTrend(dc, _width / 2 + 82, 118);
+        if (_state.cgmUnit != "") {
+            dc.drawText(_centerX + 78, 82, Graphics.FONT_XTINY, _state.cgmUnit,
+                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+        drawIcon(dc, _centerX + 76, 99, getTrendIcon(_state.trendDirection));
 
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_BLACK);
-        dc.drawText(_width / 2, 129, Graphics.FONT_XTINY,
+        dc.drawText(_centerX, 127, Graphics.FONT_XTINY,
             _state.deltaText + "   " + _state.cgmAgeText,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
         if (_state.cgmStrikeThrough) {
             var textWidth = dc.getTextWidthInPixels(_state.cgmText, Graphics.FONT_NUMBER_THAI_HOT);
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-            dc.drawLine(_width / 2 - 24 - textWidth / 2, 104,
-                        _width / 2 - 24 + textWidth / 2, 104);
+            dc.drawLine(_centerX - 24 - textWidth / 2, 91,
+                        _centerX - 24 + textWidth / 2, 91);
         }
-    }
 
-    function drawTrend(dc as Dc, x as Number, y as Number) as Void {
-        dc.setColor(Graphics.COLOR_BLUE, Graphics.COLOR_BLACK);
-        dc.drawLine(x, y, x + 18, y);
-        dc.drawLine(x + 18, y, x + 12, y - 5);
-        dc.drawLine(x + 18, y, x + 12, y + 5);
+        if (_state.cgmOverlay == 1) {
+            drawIcon(dc, _centerX + 38, 84, Rez.Drawables.StatusOldClock);
+        } else if (_state.cgmOverlay == 2) {
+            drawIcon(dc, _centerX + 38, 84, Rez.Drawables.CgmQuestion);
+        } else if (_state.cgmOverlay == 3) {
+            drawIcon(dc, _centerX + 38, 84, Rez.Drawables.StatusError);
+        }
     }
 
     function drawHistory(dc as Dc) as Void {
-        var left = 58;
-        var right = _width - 58;
-        var top = 156;
-        var bottom = 220;
+        var left = 54;
+        var right = _width - 54;
+        var top = 140;
+        var bottom = 176;
+        var middle = (top + bottom) / 2;
 
         dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_BLACK);
-        dc.drawLine(left, 174, right, 174);
-        dc.drawLine(left, 210, right, 210);
+        dc.drawLine(left, top, right, top);
+        dc.drawLine(left, middle, right, middle);
+        dc.drawLine(left, bottom, right, bottom);
 
         dc.setColor(Graphics.COLOR_BLUE, Graphics.COLOR_BLACK);
         var i;
+        var previousX = left;
+        var previousY = historyY(_state.historyPoints[0], top, bottom);
         for (i = 0; i < 12; i++) {
             var x = left + i * (right - left) / 11;
-            var value = _state.historyPoints[i];
-            var y = bottom - (value - 70) * (bottom - top) / 110;
-            if (y < top) { y = top; }
-            if (y > bottom) { y = bottom; }
-            dc.fillCircle(x, y, 3);
+            var y = historyY(_state.historyPoints[i], top, bottom);
+            if (i > 0) {
+                dc.drawLine(previousX, previousY, x, y);
+            }
+            dc.fillCircle(x, y, 2);
+            previousX = x;
+            previousY = y;
         }
     }
 
+    function historyY(value as Number, top as Number, bottom as Number) as Number {
+        var boundedValue = value;
+        if (boundedValue < _state.lowMgdl) {
+            boundedValue = _state.lowMgdl;
+        } else if (boundedValue > _state.highMgdl) {
+            boundedValue = _state.highMgdl;
+        }
+        return bottom - (boundedValue - _state.lowMgdl) * (bottom - top) /
+            (_state.highMgdl - _state.lowMgdl);
+    }
+
     function drawTherapyValues(dc as Dc) as Void {
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-        dc.drawText(_width / 2 - 105, 232, Graphics.FONT_XTINY,
-            "Basal " + _state.basalText,
-            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.drawText(_width / 2, 232, Graphics.FONT_XTINY,
-            "IOB " + _state.iobText,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.drawText(_width / 2 + 105, 232, Graphics.FONT_XTINY,
-            "COB " + _state.cobText,
-            Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+        var positions = [_centerX - 105, _centerX, _centerX + 105];
+        var labels = ["BASAL", "IOB", "COB"];
+        var values = [_state.basalText, _state.iobText, _state.cobText];
+        var i;
+        for (i = 0; i < 3; i++) {
+            dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_BLACK);
+            dc.drawText(positions[i], 190, Graphics.FONT_XTINY, labels[i],
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+            dc.drawText(positions[i], 208, Graphics.FONT_XTINY, values[i],
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
     }
 
     function drawReservoir(dc as Dc) as Void {
-        var cx = 112;
-        var cy = 264;
-        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_BLACK);
-        dc.drawRectangle(cx - 8, cy - 10, 16, 20);
-        dc.drawText(cx + 18, cy, Graphics.FONT_TINY,
-            "Reservoir " + _state.reservoirText,
+        var icon = Rez.Drawables.Reservoir;
+        if (_state.reservoirState == 1) {
+            icon = Rez.Drawables.ReservoirUnknown;
+        }
+
+        drawIcon(dc, _centerX - 68, 221, icon);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+        dc.drawText(_centerX - 36, 233, Graphics.FONT_XTINY,
+            "RES " + _state.reservoirText,
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     function drawBatteries(dc as Dc) as Void {
-        drawBatteryOutline(dc, 70, 298, _state.watchBatteryState);
-        dc.drawText(82, 298, Graphics.FONT_XTINY, _state.watchBatteryText,
-            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-
-        drawBatteryOutline(dc, 176, 298, _state.phoneBatteryState);
-        dc.drawText(188, 298, Graphics.FONT_XTINY, _state.phoneBatteryText,
-            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-
-        drawBatteryOutline(dc, 282, 298, _state.pumpBatteryState);
-        dc.drawText(294, 298, Graphics.FONT_XTINY, _state.pumpBatteryText,
-            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        drawBattery(dc, _centerX - 107, _state.watchBatteryText, _state.watchBatteryState);
+        drawBattery(dc, _centerX, _state.phoneBatteryText, _state.phoneBatteryState);
+        drawBattery(dc, _centerX + 107, _state.pumpBatteryText, _state.pumpBatteryState);
     }
 
-    function drawBatteryOutline(dc as Dc, x as Number, y as Number, state as Number) as Void {
+    function drawBattery(dc as Dc, center as Number, value as String, state as Number) as Void {
+        drawIcon(dc, center - 38, 249, getBatteryIcon(state));
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_BLACK);
-        dc.drawRectangle(x - 10, y - 7, 20, 14);
-        dc.drawRectangle(x + 10, y - 4, 3, 8);
-        if (state == 0) {
-            dc.drawLine(x - 7, y - 4, x + 7, y + 4);
-            dc.drawLine(x - 7, y + 4, x + 7, y - 4);
-        } else if (state == 1) {
-            dc.fillRectangle(x - 8, y - 5, 5, 10);
-        } else if (state == 2) {
-            dc.fillRectangle(x - 8, y - 5, 10, 10);
-        } else {
-            dc.fillRectangle(x - 8, y - 5, 16, 10);
-        }
+        dc.drawText(center - 10, 261, Graphics.FONT_XTINY, value,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     function drawComponentAges(dc as Dc) as Void {
-        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_BLACK);
-        dc.drawText(_width / 2 - 100, 328, Graphics.FONT_XTINY,
-            "SA " + _state.saText,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.drawText(_width / 2, 328, Graphics.FONT_XTINY,
-            "CA " + _state.caText,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.drawText(_width / 2 + 100, 328, Graphics.FONT_XTINY,
-            "RA " + _state.raText,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        drawComponentAge(dc, _centerX - 105, "SA", _state.saText, _state.saState);
+        drawComponentAge(dc, _centerX, "CA", _state.caText, _state.caState);
+        drawComponentAge(dc, _centerX + 105, "RA", _state.raText, _state.raState);
     }
 
-    function drawDiagnosticChain(dc as Dc) as Void {
-        if (_state.cgmDataState == 0 && _state.pumpDataState == 0 &&
-            _state.watchToPhone == 0 && _state.phoneToNightscout == 0 &&
-            _state.nightscoutToSource == 0) {
-            return;
-        }
-
-        var y = 358;
-        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_BLACK);
-        dc.drawText(_width / 2 - 150, y, Graphics.FONT_XTINY, "W",
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.drawLine(_width / 2 - 142, y, _width / 2 - 118, y);
-        dc.drawText(_width / 2 - 105, y, Graphics.FONT_XTINY, "P",
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.drawLine(_width / 2 - 96, y, _width / 2 - 72, y);
-        dc.drawText(_width / 2 - 48, y, Graphics.FONT_XTINY, "N",
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-
-        if (_state.phoneToNightscout == 3) {
-            dc.drawLine(_width / 2 - 38, y, _width / 2 - 14, y);
-            drawConnectionStatus(dc, _width / 2 - 105, y, _state.watchToPhone);
-            drawConnectionStatus(dc, _width / 2 - 48, y, _state.phoneToNightscout);
-            return;
-        }
-
-        dc.drawLine(_width / 2 - 38, y, _width / 2 - 14, y);
-        dc.drawText(_width / 2, y, Graphics.FONT_XTINY, "S",
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-
-        dc.drawText(_width / 2 + 102, y - 10, Graphics.FONT_XTINY, "CGM",
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.drawText(_width / 2 + 102, y + 10, Graphics.FONT_XTINY, "Pmp",
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-
-        drawConnectionStatus(dc, _width / 2 - 105, y, _state.watchToPhone);
-        drawConnectionStatus(dc, _width / 2 - 48, y, _state.phoneToNightscout);
-        drawConnectionStatus(dc, _width / 2, y, _state.nightscoutToSource);
-        drawDataStatus(dc, _width / 2 + 128, y - 10, _state.cgmDataState);
-        drawDataStatus(dc, _width / 2 + 128, y + 10, _state.pumpDataState);
-    }
-
-    function drawConnectionStatus(dc as Dc, x as Number, y as Number, state as Number) as Void {
-        if (state == 3) {
-            dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_BLACK);
-            dc.drawLine(x - 5, y - 5, x + 5, y + 5);
-            dc.drawLine(x - 5, y + 5, x + 5, y - 5);
-        } else if (state == 2) {
-            dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_BLACK);
-            dc.drawLine(x, y - 7, x - 7, y + 6);
-            dc.drawLine(x - 7, y + 6, x + 7, y + 6);
-            dc.drawLine(x + 7, y + 6, x, y - 7);
-        } else if (state == 1) {
-            dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_BLACK);
-            drawClock(dc, x, y, 5);
-        } else if (state == 4) {
-            dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_BLACK);
-            dc.drawLine(x - 6, y, x + 6, y);
-        }
-    }
-
-    function drawDataStatus(dc as Dc, x as Number, y as Number, state as Number) as Void {
-        if (state == 1) {
-            drawClock(dc, x, y, 5);
-        } else if (state == 2) {
-            dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_BLACK);
-            dc.drawLine(x, y - 6, x - 6, y + 5);
-            dc.drawLine(x - 6, y + 5, x + 6, y + 5);
-            dc.drawLine(x + 6, y + 5, x, y - 6);
+    function drawComponentAge(dc as Dc, center as Number, label as String,
+            age as String, state as Number) as Void {
+        drawIcon(dc, center - 42, 275, Rez.Drawables.ComponentCannulaSite);
+        var color = Graphics.COLOR_LT_GRAY;
+        if (state == 2) {
+            color = Graphics.COLOR_YELLOW;
         } else if (state == 3) {
-            dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_BLACK);
-            dc.drawLine(x - 5, y - 5, x + 5, y + 5);
-            dc.drawLine(x - 5, y + 5, x + 5, y - 5);
+            color = Graphics.COLOR_RED;
         } else if (state == 4) {
-            dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_BLACK);
-            dc.drawLine(x - 5, y, x + 5, y);
+            color = Graphics.COLOR_WHITE;
+        } else if (state == 0) {
+            color = Graphics.COLOR_DK_GRAY;
         }
+        dc.setColor(color, Graphics.COLOR_BLACK);
+        dc.drawText(center - 16, 287, Graphics.FONT_XTINY, label + " " + age,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    function drawOverlays(dc as Dc) as Void {
-        if (_state.cgmOverlay == 1) {
-            drawClock(dc, _width / 2 + 42, 104, 12);
-        } else if (_state.cgmOverlay == 2) {
-            drawQuestion(dc, _width / 2 + 42, 104);
-        } else if (_state.cgmOverlay == 3) {
-            dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_BLACK);
-            dc.drawLine(_width / 2 + 30, 92, _width / 2 + 54, 116);
-            dc.drawLine(_width / 2 + 30, 116, _width / 2 + 54, 92);
-        }
-    }
+    function drawDiagnosticChain(dc as Dc, y as Number) as Void {
+        var watchX = _centerX - 90;
+        var phoneX = _centerX - 30;
+        var nightscoutX = _centerX + 30;
+        var sourceX = _centerX + 90;
 
-    function drawCriticalPumpView(dc as Dc) as Void {
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-        dc.drawText(_width / 2, 28, Graphics.FONT_SMALL, "Pump critical",
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        drawLink(dc, watchX, phoneX, y, _state.watchToPhone);
+        drawLink(dc, phoneX, nightscoutX, y, _state.phoneToNightscout);
+        drawLink(dc, nightscoutX, sourceX, y, _state.nightscoutToSource);
+
+        drawIcon(dc, watchX - 12, y - 12, Rez.Drawables.NodeWatch);
+        drawIcon(dc, phoneX - 12, y - 12, Rez.Drawables.NodePhone);
+        drawIcon(dc, nightscoutX - 12, y - 12, Rez.Drawables.NodeNightscout);
+        drawIcon(dc, sourceX - 12, y - 12, Rez.Drawables.NodeSource);
 
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_BLACK);
-        dc.drawText(_width / 2 - 50, 82, Graphics.FONT_TINY, _state.cgmText,
+        dc.drawText(watchX, y + 16, Graphics.FONT_XTINY, "W",
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.drawText(_width / 2 - 50, 112, Graphics.FONT_XTINY,
-            _state.cgmAgeText,
+        dc.drawText(phoneX, y + 16, Graphics.FONT_XTINY, "P",
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(nightscoutX, y + 16, Graphics.FONT_XTINY, "N",
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(sourceX, y + 16, Graphics.FONT_XTINY, "S",
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
 
+    function drawLink(dc as Dc, start as Number, end as Number, y as Number,
+            state as Number) as Void {
+        var middle = (start + end) / 2;
+        var color = Graphics.COLOR_DK_GRAY;
+        if (state == 1) {
+            color = Graphics.COLOR_LT_GRAY;
+        } else if (state == 2) {
+            color = Graphics.COLOR_YELLOW;
+        } else if (state == 3) {
+            color = Graphics.COLOR_RED;
+        } else if (state == 4) {
+            color = Graphics.COLOR_GREEN;
+        }
+
+        dc.setColor(color, Graphics.COLOR_BLACK);
+        dc.drawLine(start + 12, y, end - 12, y);
+        drawStatusIcon(dc, middle, y, state);
+    }
+
+    function drawSourceStates(dc as Dc, y as Number) as Void {
+        var pumpIcon = Rez.Drawables.NodePump;
+        if (_state.pumpDataState == 0) {
+            pumpIcon = Rez.Drawables.PumpUnknown;
+        }
+
+        drawIcon(dc, _centerX - 58, y - 12, Rez.Drawables.NodeCgmSensor);
+        drawStatusIcon(dc, _centerX - 22, y, _state.cgmDataState);
+        drawIcon(dc, _centerX + 10, y - 12, pumpIcon);
+        drawStatusIcon(dc, _centerX + 46, y, _state.pumpDataState);
+
+        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_BLACK);
+        dc.drawText(_centerX - 45, y + 20, Graphics.FONT_XTINY, "CGM",
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(_centerX + 45, y + 20, Graphics.FONT_XTINY, "PUMP",
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    function drawStatusIcon(dc as Dc, centerX as Number, centerY as Number,
+            state as Number) as Void {
+        if (state == 1) {
+            drawIcon(dc, centerX - 12, centerY - 12, Rez.Drawables.StatusOldClock);
+        } else if (state == 2) {
+            drawIcon(dc, centerX - 12, centerY - 12, Rez.Drawables.StatusWarning);
+        } else if (state == 3) {
+            drawIcon(dc, centerX - 12, centerY - 12, Rez.Drawables.StatusError);
+        } else if (state == 4) {
+            dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_BLACK);
+            dc.fillCircle(centerX, centerY, 4);
+        } else {
+            drawIcon(dc, centerX - 12, centerY - 12, Rez.Drawables.StatusUnknown);
+        }
+    }
+
+    function drawCriticalPumpView(dc as Dc, timeText as String) as Void {
         dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_BLACK);
-        dc.drawRectangle(_width / 2 - 45, 145, 90, 150);
-        dc.drawRectangle(_width / 2 - 30, 130, 60, 20);
-        dc.drawLine(_width / 2 - 30, 130, _width / 2 - 45, 145);
-        dc.drawLine(_width / 2 + 30, 130, _width / 2 + 45, 145);
-        dc.fillRectangle(_width / 2 - 38, 238, 76, 20);
-        dc.fillRectangle(_width / 2 - 3, 178, 6, 34);
-        dc.fillCircle(_width / 2, 224, 4);
-
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-        dc.drawText(_width / 2, 322, Graphics.FONT_MEDIUM, "0 U",
+        dc.drawText(_centerX, 72, Graphics.FONT_SMALL, "PUMP CRITICAL",
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        drawDiagnosticChain(dc);
-    }
 
-    function drawClock(dc as Dc, x as Number, y as Number, radius as Number) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-        dc.drawCircle(x, y, radius);
-        dc.drawLine(x, y, x, y - radius + 3);
-        dc.drawLine(x, y, x + radius - 3, y);
+        dc.drawText(_centerX - 30, 104, Graphics.FONT_MEDIUM, _state.cgmText,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(_centerX + 28, 104, Graphics.FONT_XTINY, _state.cgmUnit,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        drawIcon(dc, _centerX - 24, 128, Rez.Drawables.PumpCritical);
+        drawIcon(dc, _centerX - 72, 228, Rez.Drawables.Reservoir);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+        dc.drawText(_centerX - 40, 240, Graphics.FONT_TINY,
+            "Reservoir " + _state.reservoirText,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        drawDiagnosticChain(dc, 315);
+        drawSourceStates(dc, 350);
     }
 
-    function drawQuestion(dc as Dc, x as Number, y as Number) as Void {
-        dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_BLACK);
-        dc.drawArc(x, y - 4, 7, Graphics.ARC_CLOCKWISE, 20, 330);
-        dc.fillCircle(x, y + 8, 2);
+    function getTrendIcon(direction as Number) as Lang.ResourceId {
+        if (direction == 0) {
+            return Rez.Drawables.TrendFallingFast;
+        } else if (direction == 1) {
+            return Rez.Drawables.TrendFalling;
+        } else if (direction == 2) {
+            return Rez.Drawables.TrendFallingSlow;
+        } else if (direction == 3) {
+            return Rez.Drawables.TrendFlat;
+        } else if (direction == 4) {
+            return Rez.Drawables.TrendRisingSlow;
+        } else if (direction == 6) {
+            return Rez.Drawables.TrendRisingFast;
+        }
+        return Rez.Drawables.TrendRising;
+    }
+
+    function getBatteryIcon(state as Number) as Lang.ResourceId {
+        if (state == 1) {
+            return Rez.Drawables.BatteryOutline;
+        } else if (state == 2) {
+            return Rez.Drawables.BatteryQuarter;
+        } else if (state == 3) {
+            return Rez.Drawables.BatteryHalf;
+        } else if (state == 4) {
+            return Rez.Drawables.BatteryThreeQuarters;
+        } else if (state == 5) {
+            return Rez.Drawables.BatteryFull;
+        }
+        return Rez.Drawables.BatteryUnknown;
+    }
+
+    function drawIcon(dc as Dc, x as Number, y as Number, resource as Lang.ResourceId) as Void {
+        var bitmap = WatchUi.loadResource(resource) as BitmapResource;
+        dc.drawBitmap(x, y, bitmap);
     }
 }

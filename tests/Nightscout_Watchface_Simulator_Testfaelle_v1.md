@@ -41,3 +41,16 @@ Ein erfolgreicher Build ist für sich allein keine vollständige Stufe-0-Abnahme
 - Reservoir 0 U und 20 U
 - fünf Batteriestufen plus unbekannt
 - vier Always-on-Gruppenpositionen
+
+## Stufe 1: statische Layoutvorschau
+
+`PREVIEW_SCENARIO` in `source/WatchData.mc` wählt den zu zeichnenden statischen Zustand:
+
+- `0`: Normalansicht
+- `1`: CGM-Daten OLD
+- `2`: WARNING-Zustand
+- `3`: Nightscout-Verbindung ERROR
+- `4`: kritischer Pumpenzustand
+- `5`: unbekannte Daten- und Batteriezustände
+
+Für jeden Wert Produktionsbuild ausführen, das Watchface auf `vivoactive5` starten und die sichtbaren Symbole und Texte prüfen. Die Vorschau enthält keine Netzwerkverbindung oder echten Patientendaten.

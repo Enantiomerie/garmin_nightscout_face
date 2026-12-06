@@ -44,7 +44,7 @@ class DisplayState {
         cgmVisualState = 0;
         cgmOverlay = 0;
         cgmStrikeThrough = false;
-        trendDirection = 1;
+        trendDirection = 5;
         deltaText = "+2 mg/dL";
         cgmAgeText = "3 min";
         historyPoints = [112, 118, 106, 124, 116, 108, 132, 126, 114, 120, 110, 112];
@@ -56,22 +56,22 @@ class DisplayState {
         reservoirText = "85 U";
         reservoirState = 0;
         watchBatteryText = "75%";
-        watchBatteryState = 2;
-        phoneBatteryText = "60%";
-        phoneBatteryState = 2;
-        pumpBatteryText = "50%";
+        watchBatteryState = 4;
+        phoneBatteryText = "50%";
+        phoneBatteryState = 3;
+        pumpBatteryText = "25%";
         pumpBatteryState = 2;
         saText = "4 d";
-        saState = 0;
+        saState = 4;
         caText = "2 d";
-        caState = 0;
+        caState = 4;
         raText = "2 d";
-        raState = 0;
-        watchToPhone = 0;
-        phoneToNightscout = 0;
-        nightscoutToSource = 0;
-        cgmDataState = 0;
-        pumpDataState = 0;
+        raState = 4;
+        watchToPhone = 4;
+        phoneToNightscout = 4;
+        nightscoutToSource = 4;
+        cgmDataState = 4;
+        pumpDataState = 4;
         pumpCriticalReason = 0;
 
         if (PREVIEW_SCENARIO == 1) {
@@ -87,20 +87,46 @@ class DisplayState {
             cgmStrikeThrough = true;
             cgmDataState = 2;
             nightscoutToSource = 2;
+            pumpDataState = 2;
+            caState = 2;
         } else if (PREVIEW_SCENARIO == 3) {
-            cgmVisualState = 2;
-            cgmOverlay = 3;
-            cgmStrikeThrough = true;
             phoneToNightscout = 3;
-            nightscoutToSource = 4;
-            cgmDataState = 2;
+            nightscoutToSource = 0;
+            cgmDataState = 0;
+            pumpDataState = 0;
         } else if (PREVIEW_SCENARIO == 4) {
             reservoirText = "0 U";
-            reservoirState = 3;
-            cgmAgeText = "3 min";
+            reservoirState = 0;
             pumpDataState = 3;
             nightscoutToSource = 3;
             pumpCriticalReason = 1;
+        } else if (PREVIEW_SCENARIO == 5) {
+            cgmText = "--";
+            cgmUnit = "";
+            cgmAgeText = "--";
+            deltaText = "";
+            trendDirection = 3;
+            cgmVisualState = 2;
+            cgmOverlay = 2;
+            cgmDataState = 0;
+            pumpDataState = 0;
+            watchToPhone = 0;
+            phoneToNightscout = 0;
+            nightscoutToSource = 0;
+            reservoirText = "--";
+            reservoirState = 1;
+            watchBatteryText = "--";
+            watchBatteryState = 0;
+            phoneBatteryText = "--";
+            phoneBatteryState = 0;
+            pumpBatteryText = "--";
+            pumpBatteryState = 0;
+            saText = "--";
+            saState = 0;
+            caText = "--";
+            caState = 0;
+            raText = "--";
+            raState = 0;
         }
     }
 }

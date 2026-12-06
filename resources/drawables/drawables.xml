@@ -1,3 +1,32 @@
 <drawables xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
+    <bitmap id="BatteryFull" filename="battery_full.svg" dithering="none" />
+    <bitmap id="BatteryHalf" filename="battery_half.svg" dithering="none" />
+    <bitmap id="BatteryOutline" filename="battery_outline.svg" dithering="none" />
+    <bitmap id="BatteryQuarter" filename="battery_quarter.svg" dithering="none" />
+    <bitmap id="BatteryThreeQuarters" filename="battery_three_quarters.svg" dithering="none" />
+    <bitmap id="BatteryUnknown" filename="battery_unknown.svg" dithering="none" />
+    <bitmap id="CgmQuestion" filename="cgm_question.svg" dithering="none" />
+    <bitmap id="ComponentCannulaSite" filename="component_cannula_site.svg" dithering="none" />
     <bitmap id="LauncherIcon" filename="launcher_icon.svg" dithering="none" />
+    <bitmap id="NodeCgmSensor" filename="node_cgm_sensor.svg" dithering="none" />
+    <bitmap id="NodeNightscout" filename="node_nightscout.svg" dithering="none" />
+    <bitmap id="NodePhone" filename="node_phone.svg" dithering="none" />
+    <bitmap id="NodePump" filename="node_pump.svg" dithering="none" />
+    <bitmap id="NodeSource" filename="node_source.svg" dithering="none" />
+    <bitmap id="NodeWatch" filename="node_watch.svg" dithering="none" />
+    <bitmap id="PumpCritical" filename="pump_critical.svg" dithering="none" />
+    <bitmap id="PumpUnknown" filename="pump_unknown.svg" dithering="none" />
+    <bitmap id="Reservoir" filename="reservoir.svg" dithering="none" />
+    <bitmap id="ReservoirUnknown" filename="reservoir_unknown.svg" dithering="none" />
+    <bitmap id="StatusError" filename="status_error.svg" dithering="none" />
+    <bitmap id="StatusOldClock" filename="status_old_clock.svg" dithering="none" />
+    <bitmap id="StatusUnknown" filename="status_unknown.svg" dithering="none" />
+    <bitmap id="StatusWarning" filename="status_warning.svg" dithering="none" />
+    <bitmap id="TrendFalling" filename="trend_falling.svg" dithering="none" />
+    <bitmap id="TrendFallingFast" filename="trend_falling_fast.svg" dithering="none" />
+    <bitmap id="TrendFallingSlow" filename="trend_falling_slow.svg" dithering="none" />
+    <bitmap id="TrendFlat" filename="trend_flat.svg" dithering="none" />
+    <bitmap id="TrendRising" filename="trend_rising.svg" dithering="none" />
+    <bitmap id="TrendRisingFast" filename="trend_rising_fast.svg" dithering="none" />
+    <bitmap id="TrendRisingSlow" filename="trend_rising_slow.svg" dithering="none" />
 </drawables>
