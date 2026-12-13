@@ -1,3 +1,0 @@
-project.manifest = manifest.xml
-base.sourcePath = source/NightscoutWatchFaceApp.mc;source/NightscoutWatchFaceView.mc;source/WatchData.mc;source/MainRenderer.mc
-base.resourcePath = resources/drawables;resources/strings
